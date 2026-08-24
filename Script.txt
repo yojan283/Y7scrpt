@@ -1,0 +1,915 @@
+-- // ============================================
+-- // Y7Scripts HUB - AZUL COMPLETO
+-- // Borde azul fijo, sin arcoíris
+-- // Optimizado para Delta Executor Móvil
+-- // ============================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Camera = workspace.CurrentCamera
+
+local player = Players.LocalPlayer
+
+-- // Variables
+local aimbotEnabled = false
+local espEnabled = false
+local linesEnabled = false
+local espColor = Color3.fromRGB(255, 0, 0)
+local linesColor = Color3.fromRGB(255, 255, 0)
+local isDragging = false
+local dragStartPos = Vector2.new(0, 0)
+local hubStartPos = Vector2.new(0, 0)
+local isMinimized = false
+
+-- // Parámetros
+local MAX_AIMBOT_DISTANCE = 300
+local LINE_VISIBILITY_DISTANCE = 125
+
+-- // Almacenamiento
+local activeLines = {}
+local espHighlightBoxes = {}
+
+-- // ============================================
+-- // COLORES
+-- // ============================================
+local colorCategories = {
+    {
+        Category = "Básicos",
+        Colors = {
+            {Name = "Rojo", Color = Color3.fromRGB(255, 0, 0)},
+            {Name = "Azul", Color = Color3.fromRGB(0, 100, 255)},
+            {Name = "Verde", Color = Color3.fromRGB(0, 255, 0)},
+            {Name = "Amarillo", Color = Color3.fromRGB(255, 255, 0)},
+            {Name = "Blanco", Color = Color3.fromRGB(255, 255, 255)},
+            {Name = "Negro", Color = Color3.fromRGB(50, 50, 50)},
+        }
+    },
+    {
+        Category = "Neón",
+        Colors = {
+            {Name = "Rosa", Color = Color3.fromRGB(255, 0, 180)},
+            {Name = "Morado", Color = Color3.fromRGB(180, 0, 255)},
+            {Name = "Cian", Color = Color3.fromRGB(0, 255, 255)},
+            {Name = "Lima", Color = Color3.fromRGB(150, 255, 0)},
+            {Name = "Naranja", Color = Color3.fromRGB(255, 120, 0)},
+            {Name = "Magenta", Color = Color3.fromRGB(255, 0, 255)},
+        }
+    },
+    {
+        Category = "Pastel",
+        Colors = {
+            {Name = "Rosa Pastel", Color = Color3.fromRGB(255, 180, 200)},
+            {Name = "Azul Pastel", Color = Color3.fromRGB(150, 200, 255)},
+            {Name = "Verde Pastel", Color = Color3.fromRGB(180, 255, 180)},
+            {Name = "Amarillo Pastel", Color = Color3.fromRGB(255, 255, 180)},
+            {Name = "Lavanda", Color = Color3.fromRGB(200, 150, 255)},
+            {Name = "Melocotón", Color = Color3.fromRGB(255, 200, 150)},
+        }
+    },
+}
+
+-- // ============================================
+-- // FUNCIÓN PARA CREAR TOGGLE SWITCH
+-- // ============================================
+local function createToggleSwitch(parent, position, label, onColor, callback)
+    local optionFrame = Instance.new("Frame")
+    optionFrame.Size = UDim2.new(1, -30, 0, 38)
+    optionFrame.Position = UDim2.new(0, 15, 0, position)
+    optionFrame.BackgroundColor3 = Color3.fromRGB(15, 25, 45)
+    optionFrame.BorderSizePixel = 0
+    optionFrame.Parent = parent
+    
+    local optionCorner = Instance.new("UICorner")
+    optionCorner.CornerRadius = UDim.new(0, 7)
+    optionCorner.Parent = optionFrame
+    
+    local labelText = Instance.new("TextLabel")
+    labelText.Size = UDim2.new(0, 110, 1, 0)
+    labelText.Position = UDim2.new(0, 10, 0, 0)
+    labelText.BackgroundTransparency = 1
+    labelText.Text = label
+    labelText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    labelText.Font = Enum.Font.GothamBold
+    labelText.TextSize = 12
+    labelText.TextXAlignment = Enum.TextXAlignment.Left
+    labelText.Parent = optionFrame
+    
+    local switchTrack = Instance.new("Frame")
+    switchTrack.Size = UDim2.new(0, 42, 0, 22)
+    switchTrack.Position = UDim2.new(1, -52, 0, 8)
+    switchTrack.BackgroundColor3 = Color3.fromRGB(30, 40, 60)
+    switchTrack.BorderSizePixel = 0
+    switchTrack.Parent = optionFrame
+    
+    local trackCorner = Instance.new("UICorner")
+    trackCorner.CornerRadius = UDim.new(0, 11)
+    trackCorner.Parent = switchTrack
+    
+    local switchKnob = Instance.new("Frame")
+    switchKnob.Size = UDim2.new(0, 18, 0, 18)
+    switchKnob.Position = UDim2.new(0, 2, 0, 2)
+    switchKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    switchKnob.BorderSizePixel = 0
+    switchKnob.Parent = switchTrack
+    
+    local knobCorner = Instance.new("UICorner")
+    knobCorner.CornerRadius = UDim.new(0, 9)
+    knobCorner.Parent = switchKnob
+    
+    local switchButton = Instance.new("TextButton")
+    switchButton.Size = UDim2.new(1, 0, 1, 0)
+    switchButton.BackgroundTransparency = 1
+    switchButton.Text = ""
+    switchButton.AutoButtonColor = false
+    switchButton.Parent = switchTrack
+    
+    local isOn = false
+    
+    local function updateVisual(animate)
+        if isOn then
+            if animate then
+                TweenService:Create(switchKnob, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Position = UDim2.new(0, 22, 0, 2)
+                }):Play()
+                TweenService:Create(switchTrack, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = onColor
+                }):Play()
+            else
+                switchKnob.Position = UDim2.new(0, 22, 0, 2)
+                switchTrack.BackgroundColor3 = onColor
+            end
+        else
+            if animate then
+                TweenService:Create(switchKnob, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Position = UDim2.new(0, 2, 0, 2)
+                }):Play()
+                TweenService:Create(switchTrack, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = Color3.fromRGB(30, 40, 60)
+                }):Play()
+            else
+                switchKnob.Position = UDim2.new(0, 2, 0, 2)
+                switchTrack.BackgroundColor3 = Color3.fromRGB(30, 40, 60)
+            end
+        end
+    end
+    
+    updateVisual(false)
+    
+    switchButton.MouseButton1Click:Connect(function()
+        isOn = not isOn
+        updateVisual(true)
+        callback(isOn)
+    end)
+end
+
+-- // ============================================
+-- // CREAR GUI AZUL
+-- // ============================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "Y7ScriptsHub"
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 320, 0, 300)
+MainFrame.Position = UDim2.new(0.5, -160, 0.5, -150)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 15, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 14)
+UICorner.Parent = MainFrame
+
+-- // Borde azul fijo
+local BlueStroke = Instance.new("UIStroke")
+BlueStroke.Color = Color3.fromRGB(60, 120, 255)
+BlueStroke.Thickness = 3
+BlueStroke.Transparency = 0
+BlueStroke.Parent = MainFrame
+
+-- // ============================================
+-- // BARRA SUPERIOR AZUL
+-- // ============================================
+local TopBar = Instance.new("TextButton")
+TopBar.Size = UDim2.new(1, 0, 0, 42)
+TopBar.Position = UDim2.new(0, 0, 0, 0)
+TopBar.BackgroundColor3 = Color3.fromRGB(20, 30, 60)
+TopBar.BorderSizePixel = 0
+TopBar.Text = ""
+TopBar.AutoButtonColor = false
+TopBar.Parent = MainFrame
+
+local TopBarCorner = Instance.new("UICorner")
+TopBarCorner.CornerRadius = UDim.new(0, 14)
+TopBarCorner.Parent = TopBar
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0, 110, 1, 0)
+Title.Position = UDim2.new(0, 14, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "⚡ Y7Scripts"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 15
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TopBar
+
+local MinimizeButton = Instance.new("TextButton")
+MinimizeButton.Size = UDim2.new(0, 32, 0, 28)
+MinimizeButton.Position = UDim2.new(1, -74, 0, 7)
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(255, 180, 50)
+MinimizeButton.BorderSizePixel = 0
+MinimizeButton.Text = "—"
+MinimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeButton.Font = Enum.Font.GothamBold
+MinimizeButton.TextSize = 16
+MinimizeButton.AutoButtonColor = true
+MinimizeButton.ZIndex = 10
+MinimizeButton.Parent = TopBar
+
+local MinimizeCorner = Instance.new("UICorner")
+MinimizeCorner.CornerRadius = UDim.new(0, 6)
+MinimizeCorner.Parent = MinimizeButton
+
+local CloseButton = Instance.new("TextButton")
+CloseButton.Size = UDim2.new(0, 32, 0, 28)
+CloseButton.Position = UDim2.new(1, -38, 0, 7)
+CloseButton.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+CloseButton.BorderSizePixel = 0
+CloseButton.Text = "✕"
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.TextSize = 14
+CloseButton.AutoButtonColor = true
+CloseButton.ZIndex = 10
+CloseButton.Parent = TopBar
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 6)
+CloseCorner.Parent = CloseButton
+
+-- // ============================================
+-- // BARRA DE PESTAÑAS AZUL
+-- // ============================================
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, 0, 0, 38)
+TabBar.Position = UDim2.new(0, 0, 0, 42)
+TabBar.BackgroundColor3 = Color3.fromRGB(12, 18, 35)
+TabBar.BorderSizePixel = 0
+TabBar.Parent = MainFrame
+
+local AimbotTab = Instance.new("TextButton")
+AimbotTab.Size = UDim2.new(0.33, -3, 1, -5)
+AimbotTab.Position = UDim2.new(0, 2, 0, 3)
+AimbotTab.BackgroundColor3 = Color3.fromRGB(50, 100, 220)
+AimbotTab.BorderSizePixel = 0
+AimbotTab.Text = "🎯"
+AimbotTab.TextColor3 = Color3.fromRGB(255, 255, 255)
+AimbotTab.Font = Enum.Font.GothamBold
+AimbotTab.TextSize = 11
+AimbotTab.AutoButtonColor = false
+AimbotTab.Parent = TabBar
+
+local AimbotTabCorner = Instance.new("UICorner")
+AimbotTabCorner.CornerRadius = UDim.new(0, 5)
+AimbotTabCorner.Parent = AimbotTab
+
+local VisualTab = Instance.new("TextButton")
+VisualTab.Size = UDim2.new(0.33, -3, 1, -5)
+VisualTab.Position = UDim2.new(0.33, 2, 0, 3)
+VisualTab.BackgroundColor3 = Color3.fromRGB(20, 25, 45)
+VisualTab.BorderSizePixel = 0
+VisualTab.Text = "👁"
+VisualTab.TextColor3 = Color3.fromRGB(180, 180, 180)
+VisualTab.Font = Enum.Font.GothamBold
+VisualTab.TextSize = 11
+VisualTab.AutoButtonColor = false
+VisualTab.Parent = TabBar
+
+local VisualTabCorner = Instance.new("UICorner")
+VisualTabCorner.CornerRadius = UDim.new(0, 5)
+VisualTabCorner.Parent = VisualTab
+
+local LinesTab = Instance.new("TextButton")
+LinesTab.Size = UDim2.new(0.33, -3, 1, -5)
+LinesTab.Position = UDim2.new(0.66, 2, 0, 3)
+LinesTab.BackgroundColor3 = Color3.fromRGB(20, 25, 45)
+LinesTab.BorderSizePixel = 0
+LinesTab.Text = "📏"
+LinesTab.TextColor3 = Color3.fromRGB(180, 180, 180)
+LinesTab.Font = Enum.Font.GothamBold
+LinesTab.TextSize = 11
+LinesTab.AutoButtonColor = false
+LinesTab.Parent = TabBar
+
+local LinesTabCorner = Instance.new("UICorner")
+LinesTabCorner.CornerRadius = UDim.new(0, 5)
+LinesTabCorner.Parent = LinesTab
+
+-- // ============================================
+-- // CONTENEDOR DE PESTAÑAS
+-- // ============================================
+local TabContent = Instance.new("Frame")
+TabContent.Size = UDim2.new(1, 0, 1, -80)
+TabContent.Position = UDim2.new(0, 0, 0, 80)
+TabContent.BackgroundTransparency = 1
+TabContent.BorderSizePixel = 0
+TabContent.Parent = MainFrame
+
+-- // ============================================
+-- // CONTENIDO PESTAÑA AIMBOT
+-- // ============================================
+local AimbotContent = Instance.new("Frame")
+AimbotContent.Size = UDim2.new(1, 0, 1, 0)
+AimbotContent.BackgroundTransparency = 1
+AimbotContent.BorderSizePixel = 0
+AimbotContent.Visible = true
+AimbotContent.Parent = TabContent
+
+createToggleSwitch(AimbotContent, 12, "🎯 Aimbot", Color3.fromRGB(60, 120, 255), function(isOn)
+    aimbotEnabled = isOn
+end)
+
+-- // ============================================
+-- // CONTENIDO PESTAÑA VISUALES
+-- // ============================================
+local VisualContent = Instance.new("Frame")
+VisualContent.Size = UDim2.new(1, 0, 1, 0)
+VisualContent.BackgroundTransparency = 1
+VisualContent.BorderSizePixel = 0
+VisualContent.Visible = false
+VisualContent.Parent = TabContent
+
+createToggleSwitch(VisualContent, 8, "👁 ESP", Color3.fromRGB(0, 180, 255), function(isOn)
+    espEnabled = isOn
+    if isOn then
+        updateESP()
+    else
+        clearESP()
+    end
+end)
+
+local VisualScrollFrame = Instance.new("ScrollingFrame")
+VisualScrollFrame.Size = UDim2.new(1, 0, 1, -50)
+VisualScrollFrame.Position = UDim2.new(0, 0, 0, 50)
+VisualScrollFrame.BackgroundTransparency = 1
+VisualScrollFrame.BorderSizePixel = 0
+VisualScrollFrame.ScrollBarThickness = 3
+VisualScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(60, 120, 255)
+VisualScrollFrame.CanvasSize = UDim2.new(0, 0, 0, 250)
+VisualScrollFrame.Parent = VisualContent
+
+local espColorButtons = {}
+local espYOffset = 0
+
+for _, category in ipairs(colorCategories) do
+    local categoryLabel = Instance.new("TextLabel")
+    categoryLabel.Size = UDim2.new(1, -20, 0, 18)
+    categoryLabel.Position = UDim2.new(0, 10, 0, espYOffset)
+    categoryLabel.BackgroundTransparency = 1
+    categoryLabel.Text = "━━ " .. category.Category .. " ━━"
+    categoryLabel.TextColor3 = Color3.fromRGB(150, 150, 180)
+    categoryLabel.Font = Enum.Font.GothamBold
+    categoryLabel.TextSize = 10
+    categoryLabel.TextXAlignment = Enum.TextXAlignment.Left
+    categoryLabel.Parent = VisualScrollFrame
+    
+    espYOffset += 20
+    
+    for i, colorData in ipairs(category.Colors) do
+        local colorButton = Instance.new("TextButton")
+        local column = (i - 1) % 3
+        local row = math.floor((i - 1) / 3)
+        
+        colorButton.Size = UDim2.new(0.30, 0, 0, 26)
+        colorButton.Position = UDim2.new(column * 0.33, 10, 0, espYOffset + (row * 30))
+        colorButton.BackgroundColor3 = colorData.Color
+        colorButton.BorderSizePixel = 0
+        colorButton.Text = colorData.Name
+        colorButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+        colorButton.Font = Enum.Font.GothamBold
+        colorButton.TextSize = 8
+        colorButton.AutoButtonColor = false
+        colorButton.Parent = VisualScrollFrame
+        
+        local colorCorner = Instance.new("UICorner")
+        colorCorner.CornerRadius = UDim.new(0, 5)
+        colorCorner.Parent = colorButton
+        
+        local colorStroke = Instance.new("UIStroke")
+        colorStroke.Color = Color3.fromRGB(255, 255, 255)
+        colorStroke.Thickness = 1
+        colorStroke.Transparency = 0.7
+        colorStroke.Parent = colorButton
+        
+        table.insert(espColorButtons, colorButton)
+        
+        colorButton.MouseButton1Click:Connect(function()
+            espColor = colorData.Color
+            for _, btn in ipairs(espColorButtons) do
+                btn.UIStroke.Thickness = 1
+                btn.UIStroke.Transparency = 0.7
+            end
+            colorStroke.Thickness = 2.5
+            colorStroke.Transparency = 0
+            colorStroke.Color = Color3.fromRGB(255, 255, 255)
+            refreshESPColor()
+        end)
+    end
+    
+    local rowsInCategory = math.ceil(#category.Colors / 3)
+    espYOffset += (rowsInCategory * 30) + 10
+end
+
+VisualScrollFrame.CanvasSize = UDim2.new(0, 0, 0, espYOffset + 8)
+
+if espColorButtons[1] then
+    espColorButtons[1].UIStroke.Thickness = 2.5
+    espColorButtons[1].UIStroke.Transparency = 0
+    espColorButtons[1].UIStroke.Color = Color3.fromRGB(255, 255, 255)
+end
+
+-- // ============================================
+-- // CONTENIDO PESTAÑA LÍNEAS
+-- // ============================================
+local LinesContent = Instance.new("Frame")
+LinesContent.Size = UDim2.new(1, 0, 1, 0)
+LinesContent.BackgroundTransparency = 1
+LinesContent.BorderSizePixel = 0
+LinesContent.Visible = false
+LinesContent.Parent = TabContent
+
+createToggleSwitch(LinesContent, 8, "📏 Líneas", Color3.fromRGB(0, 200, 255), function(isOn)
+    linesEnabled = isOn
+    if isOn then
+        updateLines()
+    else
+        clearLines()
+    end
+end)
+
+local LinesScrollFrame = Instance.new("ScrollingFrame")
+LinesScrollFrame.Size = UDim2.new(1, 0, 1, -50)
+LinesScrollFrame.Position = UDim2.new(0, 0, 0, 50)
+LinesScrollFrame.BackgroundTransparency = 1
+LinesScrollFrame.BorderSizePixel = 0
+LinesScrollFrame.ScrollBarThickness = 3
+LinesScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(60, 120, 255)
+LinesScrollFrame.CanvasSize = UDim2.new(0, 0, 0, 250)
+LinesScrollFrame.Parent = LinesContent
+
+local linesColorButtons = {}
+local linesYOffset = 0
+
+for _, category in ipairs(colorCategories) do
+    local categoryLabel = Instance.new("TextLabel")
+    categoryLabel.Size = UDim2.new(1, -20, 0, 18)
+    categoryLabel.Position = UDim2.new(0, 10, 0, linesYOffset)
+    categoryLabel.BackgroundTransparency = 1
+    categoryLabel.Text = "━━ " .. category.Category .. " ━━"
+    categoryLabel.TextColor3 = Color3.fromRGB(150, 150, 180)
+    categoryLabel.Font = Enum.Font.GothamBold
+    categoryLabel.TextSize = 10
+    categoryLabel.TextXAlignment = Enum.TextXAlignment.Left
+    categoryLabel.Parent = LinesScrollFrame
+    
+    linesYOffset += 20
+    
+    for i, colorData in ipairs(category.Colors) do
+        local colorButton = Instance.new("TextButton")
+        local column = (i - 1) % 3
+        local row = math.floor((i - 1) / 3)
+        
+        colorButton.Size = UDim2.new(0.30, 0, 0, 26)
+        colorButton.Position = UDim2.new(column * 0.33, 10, 0, linesYOffset + (row * 30))
+        colorButton.BackgroundColor3 = colorData.Color
+        colorButton.BorderSizePixel = 0
+        colorButton.Text = colorData.Name
+        colorButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+        colorButton.Font = Enum.Font.GothamBold
+        colorButton.TextSize = 8
+        colorButton.AutoButtonColor = false
+        colorButton.Parent = LinesScrollFrame
+        
+        local colorCorner = Instance.new("UICorner")
+        colorCorner.CornerRadius = UDim.new(0, 5)
+        colorCorner.Parent = colorButton
+        
+        local colorStroke = Instance.new("UIStroke")
+        colorStroke.Color = Color3.fromRGB(255, 255, 255)
+        colorStroke.Thickness = 1
+        colorStroke.Transparency = 0.7
+        colorStroke.Parent = colorButton
+        
+        table.insert(linesColorButtons, colorButton)
+        
+        colorButton.MouseButton1Click:Connect(function()
+            linesColor = colorData.Color
+            for _, btn in ipairs(linesColorButtons) do
+                btn.UIStroke.Thickness = 1
+                btn.UIStroke.Transparency = 0.7
+            end
+            colorStroke.Thickness = 2.5
+            colorStroke.Transparency = 0
+            colorStroke.Color = Color3.fromRGB(255, 255, 255)
+            refreshLinesColor()
+        end)
+    end
+    
+    local rowsInCategory = math.ceil(#category.Colors / 3)
+    linesYOffset += (rowsInCategory * 30) + 10
+end
+
+LinesScrollFrame.CanvasSize = UDim2.new(0, 0, 0, linesYOffset + 8)
+
+if linesColorButtons[1] then
+    linesColorButtons[1].UIStroke.Thickness = 2.5
+    linesColorButtons[1].UIStroke.Transparency = 0
+    linesColorButtons[1].UIStroke.Color = Color3.fromRGB(255, 255, 255)
+end
+
+-- // ============================================
+-- // CAMBIAR PESTAÑAS
+-- // ============================================
+local function switchTab(tabName)
+    AimbotTab.BackgroundColor3 = Color3.fromRGB(20, 25, 45)
+    AimbotTab.TextColor3 = Color3.fromRGB(180, 180, 180)
+    
+    VisualTab.BackgroundColor3 = Color3.fromRGB(20, 25, 45)
+    VisualTab.TextColor3 = Color3.fromRGB(180, 180, 180)
+    
+    LinesTab.BackgroundColor3 = Color3.fromRGB(20, 25, 45)
+    LinesTab.TextColor3 = Color3.fromRGB(180, 180, 180)
+    
+    AimbotContent.Visible = false
+    VisualContent.Visible = false
+    LinesContent.Visible = false
+    
+    if tabName == "Aimbot" then
+        AimbotTab.BackgroundColor3 = Color3.fromRGB(50, 100, 220)
+        AimbotTab.TextColor3 = Color3.fromRGB(255, 255, 255)
+        AimbotContent.Visible = true
+    elseif tabName == "Visual" then
+        VisualTab.BackgroundColor3 = Color3.fromRGB(50, 100, 220)
+        VisualTab.TextColor3 = Color3.fromRGB(255, 255, 255)
+        VisualContent.Visible = true
+    elseif tabName == "Lines" then
+        LinesTab.BackgroundColor3 = Color3.fromRGB(50, 100, 220)
+        LinesTab.TextColor3 = Color3.fromRGB(255, 255, 255)
+        LinesContent.Visible = true
+    end
+end
+
+AimbotTab.MouseButton1Click:Connect(function()
+    switchTab("Aimbot")
+end)
+
+VisualTab.MouseButton1Click:Connect(function()
+    switchTab("Visual")
+end)
+
+LinesTab.MouseButton1Click:Connect(function()
+    switchTab("Lines")
+end)
+
+-- // ============================================
+-- // ARRASTRE
+-- // ============================================
+TopBar.MouseButton1Down:Connect(function()
+    if isMinimized then return end
+    
+    isDragging = true
+    dragStartPos = UserInputService:GetMouseLocation()
+    hubStartPos = Vector2.new(
+        MainFrame.AbsolutePosition.X,
+        MainFrame.AbsolutePosition.Y
+    )
+end)
+
+RunService.RenderStepped:Connect(function()
+    if isDragging then
+        local currentMousePos = UserInputService:GetMouseLocation()
+        local deltaX = currentMousePos.X - dragStartPos.X
+        local deltaY = currentMousePos.Y - dragStartPos.Y
+        local newX = hubStartPos.X + deltaX
+        local newY = hubStartPos.Y + deltaY
+        MainFrame.Position = UDim2.new(0, newX, 0, newY)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or 
+       input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = false
+    end
+end)
+
+-- // ============================================
+-- // MINIMIZAR Y ELIMINAR
+-- // ============================================
+local function toggleMinimize()
+    isMinimized = not isMinimized
+    
+    if isMinimized then
+        TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 320, 0, 42)
+        }):Play()
+        TabBar.Visible = false
+        TabContent.Visible = false
+        MinimizeButton.Text = "+"
+    else
+        TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 320, 0, 300)
+        }):Play()
+        TabBar.Visible = true
+        TabContent.Visible = true
+        MinimizeButton.Text = "—"
+    end
+end
+
+local function deleteHub()
+    clearLines()
+    clearESP()
+    ScreenGui:Destroy()
+end
+
+MinimizeButton.MouseButton1Click:Connect(toggleMinimize)
+CloseButton.MouseButton1Click:Connect(deleteHub)
+
+-- // ============================================
+-- // LÍNEA DE VISIÓN
+-- // ============================================
+local function hasLineOfSight(origin, target)
+    local direction = (target - origin).Unit
+    local distance = (target - origin).Magnitude
+    
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
+    raycastParams.FilterDescendantsInstances = {player.Character}
+    
+    local result = workspace:Raycast(origin, direction * distance, raycastParams)
+    
+    if result then
+        local hitInstance = result.Instance
+        
+        for _, otherPlayer in ipairs(Players:GetPlayers()) do
+            if otherPlayer ~= player and otherPlayer.Character then
+                if hitInstance:IsDescendantOf(otherPlayer.Character) then
+                    return true
+                end
+            end
+        end
+        
+        return false
+    end
+    
+    return true
+end
+
+-- // ============================================
+-- // AIMBOT
+-- // ============================================
+local function getClosestEnemyWithLineOfSight()
+    local closest = nil
+    local shortestDistance = MAX_AIMBOT_DISTANCE
+    
+    local myCharacter = player.Character
+    if not myCharacter then return nil end
+    
+    local myRoot = myCharacter:FindFirstChild("HumanoidRootPart")
+    if not myRoot then return nil end
+    
+    local myHead = myCharacter:FindFirstChild("Head")
+    if not myHead then return nil end
+    
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        if otherPlayer ~= player then
+            local otherCharacter = otherPlayer.Character
+            if otherCharacter then
+                local otherHumanoid = otherCharacter:FindFirstChild("Humanoid")
+                local otherRoot = otherCharacter:FindFirstChild("HumanoidRootPart")
+                local otherHead = otherCharacter:FindFirstChild("Head")
+                
+                if otherHumanoid and otherRoot and otherHead and otherHumanoid.Health > 0 then
+                    local distance = (myRoot.Position - otherRoot.Position).Magnitude
+                    
+                    if distance <= MAX_AIMBOT_DISTANCE then
+                        if hasLineOfSight(myHead.Position, otherHead.Position) then
+                            if distance < shortestDistance then
+                                shortestDistance = distance
+                                closest = otherCharacter
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    
+    return closest
+end
+
+local function updateAimbot()
+    if aimbotEnabled then
+        local target = getClosestEnemyWithLineOfSight()
+        
+        if target then
+            local head = target:FindFirstChild("Head")
+            if head then
+                Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, head.Position)
+            end
+        end
+    end
+end
+
+RunService.RenderStepped:Connect(updateAimbot)
+
+-- // ============================================
+-- // ESP
+-- // ============================================
+function clearESP()
+    for _, highlight in ipairs(espHighlightBoxes) do
+        if highlight and highlight.Parent then
+            highlight:Destroy()
+        end
+    end
+    espHighlightBoxes = {}
+end
+
+local function createESP(character)
+    if not espEnabled then return end
+    
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ESPHighlight"
+    highlight.FillColor = espColor
+    highlight.FillTransparency = 0.5
+    highlight.OutlineColor = espColor
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = character
+    
+    table.insert(espHighlightBoxes, highlight)
+end
+
+function updateESP()
+    clearESP()
+    
+    if not espEnabled then return end
+    
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        if otherPlayer ~= player and otherPlayer.Character then
+            createESP(otherPlayer.Character)
+        end
+    end
+end
+
+function refreshESPColor()
+    for _, highlight in ipairs(espHighlightBoxes) do
+        if highlight and highlight.Parent then
+            highlight.FillColor = espColor
+            highlight.OutlineColor = espColor
+        end
+    end
+end
+
+Players.PlayerAdded:Connect(function(newPlayer)
+    newPlayer.CharacterAdded:Connect(function(character)
+        if espEnabled then
+            task.wait(0.5)
+            createESP(character)
+        end
+    end)
+end)
+
+RunService.RenderStepped:Connect(function()
+    if espEnabled then
+        updateESP()
+        refreshESPColor()
+    end
+end)
+
+-- // ============================================
+-- // LÍNEAS LIMITADAS A 125 METROS
+-- // ============================================
+function clearLines()
+    for playerName, lineData in pairs(activeLines) do
+        if lineData.beam and lineData.beam.Parent then
+            lineData.beam:Destroy()
+        end
+        if lineData.attachment1 and lineData.attachment1.Parent then
+            lineData.attachment1:Destroy()
+        end
+        if lineData.attachment2 and lineData.attachment2.Parent then
+            lineData.attachment2:Destroy()
+        end
+    end
+    activeLines = {}
+end
+
+function updateLines()
+    if not linesEnabled then
+        clearLines()
+        return
+    end
+    
+    local myCharacter = player.Character
+    if not myCharacter then
+        clearLines()
+        return
+    end
+    
+    local myRoot = myCharacter:FindFirstChild("HumanoidRootPart")
+    if not myRoot then
+        clearLines()
+        return
+    end
+    
+    local currentPlayers = {}
+    
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        if otherPlayer ~= player then
+            local otherCharacter = otherPlayer.Character
+            if otherCharacter then
+                local otherHumanoid = otherCharacter:FindFirstChild("Humanoid")
+                local otherRoot = otherCharacter:FindFirstChild("HumanoidRootPart")
+                
+                if otherHumanoid and otherRoot and otherHumanoid.Health > 0 then
+                    local distance = (myRoot.Position - otherRoot.Position).Magnitude
+                    
+                    if distance <= LINE_VISIBILITY_DISTANCE then
+                        currentPlayers[otherPlayer.Name] = {
+                            character = otherCharacter,
+                            root = otherRoot,
+                            humanoid = otherHumanoid
+                        }
+                    end
+                end
+            end
+        end
+    end
+    
+    for playerName, lineData in pairs(activeLines) do
+        if not currentPlayers[playerName] then
+            if lineData.beam and lineData.beam.Parent then
+                lineData.beam:Destroy()
+            end
+            if lineData.attachment1 and lineData.attachment1.Parent then
+                lineData.attachment1:Destroy()
+            end
+            if lineData.attachment2 and lineData.attachment2.Parent then
+                lineData.attachment2:Destroy()
+            end
+            activeLines[playerName] = nil
+        end
+    end
+    
+    for playerName, playerData in pairs(currentPlayers) do
+        if not activeLines[playerName] then
+            local attachment1 = Instance.new("Attachment")
+            attachment1.Parent = playerData.root
+            attachment1.Position = Vector3.new(0, 0, 0)
+            
+            local attachment2 = Instance.new("Attachment")
+            attachment2.Parent = myRoot
+            attachment2.Position = Vector3.new(0, 0, 0)
+            
+            local beam = Instance.new("Beam")
+            beam.Attachment0 = attachment1
+            beam.Attachment1 = attachment2
+            beam.Color = ColorSequence.new(linesColor)
+            beam.Width0 = 0.1
+            beam.Width1 = 0.1
+            beam.Transparency = NumberSequence.new(0.1)
+            beam.FaceCamera = true
+            beam.Parent = workspace
+            
+            activeLines[playerName] = {
+                beam = beam,
+                attachment1 = attachment1,
+                attachment2 = attachment2
+            }
+        end
+    end
+end
+
+function refreshLinesColor()
+    for playerName, lineData in pairs(activeLines) do
+        if lineData.beam and lineData.beam.Parent then
+            lineData.beam.Color = ColorSequence.new(linesColor)
+        end
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    if linesEnabled then
+        updateLines()
+    else
+        if next(activeLines) then
+            clearLines()
+        end
+    end
+end)
